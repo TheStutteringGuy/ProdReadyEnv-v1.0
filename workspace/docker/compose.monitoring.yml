@@ -1,0 +1,66 @@
+services:
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    privileged: true
+    expose:
+      - "8080/tcp"
+    ports:
+      - "127.0.0.1:${CADVISOR_PORT:-8080}:8080/tcp"
+    volumes:
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    networks:
+      - monitoring_net
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.10.2
+    command:
+      - '--path.rootfs=/host'
+    # network_mode: host
+    pid: host
+    volumes:
+      - '/:/host:ro,rslave'
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    networks:
+      - monitoring_net
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.9.1
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090/tcp"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    volumes:
+      - ../containers/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    networks:
+      - monitoring_net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.4.0-22081664032-ubuntu
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000/tcp"
+    volumes:
+      - ../containers/monitoring/grafana/provisioning/datasources/:/etc/grafana/provisioning/datasources
+      - grafana_data:/var/lib/grafana
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    networks:
+      - monitoring_net
+      - app_internal_net
+    restart: unless-stopped

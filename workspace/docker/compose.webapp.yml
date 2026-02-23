@@ -1,0 +1,39 @@
+services:
+  nginx:
+    build: 
+      context: ../
+      dockerfile: ./containers/nginx/Dockerfile
+    expose:
+      - "443/tcp"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fk https://localhost/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    # depends_on:
+    #   vault:
+    #     condition: service_healthy
+    networks:
+      - tunnel_net
+      - app_internal_net
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    restart: unless-stopped
+
+  # backend:
+  #   build:
+  #     context: ../backend
+  #     dockerfile: Dockerfile
+  #   expose:
+  #     - "3000/tcp"
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   networks:
+  #     - app_internal_net
+  #     - backend_net
+  #   labels:
+  #     - "collect_logs=false"
+  #     - "project_name=$COMPOSE_PROJECT_NAME"
+  #   restart: unless-stopped

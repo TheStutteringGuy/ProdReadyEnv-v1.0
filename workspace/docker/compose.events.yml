@@ -1,0 +1,21 @@
+services:
+  vaults_manager:
+    build:
+      context: ../containers/events/vaults-manager
+      dockerfile: Dockerfile
+    container_name: vaults_manager
+    user: root
+    environment:
+      - TARGET_SERVICE=vault_unsealer
+      - MONITORED_SERVICE=vault
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    labels:
+      - "collect_logs=true"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    depends_on:
+      - vault
+      - vault_unsealer
+    networks:
+      - secrets_net
+    restart: unless-stopped

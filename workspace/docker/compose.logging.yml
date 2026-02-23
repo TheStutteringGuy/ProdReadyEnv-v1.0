@@ -1,0 +1,92 @@
+services:
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.3.0
+    user: root
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ../containers/logging/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - filebeat_data:/usr/share/filebeat/data:rw
+    depends_on:
+      logstash:
+        condition: service_healthy
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    networks:
+      - log_system_net
+    restart: unless-stopped
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.3.0
+    expose:
+      - "5044/tcp"
+      - "9600/tcp"
+    volumes:
+      - ../containers/logging/logstash/logstash_pipeline.conf:/usr/share/logstash/pipeline/logstash.conf
+    networks:
+      - log_system_net
+    environment:
+      - xpack.security.enabled=false
+      - LS_JAVA_OPTS=-Xms256m -Xmx256m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9600/_node/stats || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.0
+    expose:
+      - "9200/tcp"
+    environment:
+    - node.name=elasticsearch
+    - discovery.type=single-node
+    - xpack.security.enabled=false
+    - ES_JAVA_OPTS=-Xms256m -Xmx256m
+    volumes:
+    - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    networks:
+      - log_system_net
+    restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.3.0
+    ports:
+      - "127.0.0.1:${KIBANA_PORT:-5601}:5601/tcp"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - NODE_OPTIONS=--max-old-space-size=2048
+      - XPACK_SECURITY_ENABLED=false
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5601/api/status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    networks:
+      - log_system_net
+      - app_internal_net
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped

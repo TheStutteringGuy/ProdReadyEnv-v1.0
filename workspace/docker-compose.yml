@@ -1,0 +1,34 @@
+name: "peers_place"
+
+include:
+  - path: ./docker/compose.events.yml
+  - path: ./docker/compose.proxy.yml
+  - path: ./docker/compose.webapp.yml
+  - path: ./docker/compose.secrets.yml
+  - path: ./docker/compose.database.yml
+  # - path: ./docker/compose.logging.yml
+  # - path: ./docker/compose.monitoring.yml
+
+volumes:
+  postgres_data:
+  vault_data:
+  # filebeat_data:
+  # elasticsearch_data:
+  # prometheus_data:
+  # grafana_data:
+
+networks:
+  public_net:
+    internal: false
+  tunnel_net:
+    internal: true
+  app_internal_net:
+    internal: false
+  backend_net:
+    internal: false
+  secrets_net:
+    internal: false
+  log_system_net:
+    internal: false
+  monitoring_net:
+    internal: false

@@ -1,0 +1,43 @@
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      hints.enabled: false
+      templates:
+        - condition:
+            # and:
+            #   - contains:
+            #       docker.container.labels.project_name: "academix"
+              contains:
+                  docker.container.labels.collect_logs: "true"
+          config:
+            - type: filestream
+              id: "docker-${data.docker.container.id}"
+              paths:
+                - "/var/lib/docker/containers/${data.docker.container.id}/*-json.log"
+              parsers:
+                - container:
+                    stream: all
+                    format: auto
+
+              prospector.scanner.fingerprint.enabled: false
+              
+              fields:
+                container_name: "${data.docker.container.name}"
+                container_image: "${data.docker.container.image}"
+              fields_under_root: true
+
+processors:
+  - decode_json_fields:
+      fields: ["message"]
+      target: ""
+      overwrite_keys: true
+      when:
+        regexp:
+          message: "^{.*}"
+
+output.logstash:
+  hosts: ["logstash:5044"]
+
+# output.console:
+#   pretty: true
+#   enabled: true

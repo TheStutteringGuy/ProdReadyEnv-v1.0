@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: db
+    env_file: ../.env
+    expose:
+      - "5432/tcp"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - backend_net
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    restart: unless-stopped
+
+  adminer:
+    image: adminer
+    ports:
+      - "127.0.0.1:${ADMINER_PORT:-8080}:8080/tcp"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend_net
+      - app_internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    labels:
+      - "collect_logs=false"
+      - "project_name=$COMPOSE_PROJECT_NAME"
+    restart: unless-stopped
